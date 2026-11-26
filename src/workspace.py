@@ -16,6 +16,7 @@ from integrations import Backend, build_backend
 from latex import sections as sec
 from latex.compile import available_compiler, compile_project
 from latex.includes import document_sections, include_tree
+from latex.pdf_layout import layout_report
 from src import data_dir, get_config
 from src.projects import ProjectConfig
 
@@ -220,8 +221,37 @@ class Workspace:
 
     # ---- compile --------------------------------------------------------
 
-    def compile(self, main_file: str | None = None, engine: str | None = None, where: str = "auto") -> dict:
-        """where: local (latexmk/tectonic here), overleaf (Overleaf builds it), auto (local if TeX is installed)."""
+    def compile(
+        self,
+        main_file: str | None = None,
+        engine: str | None = None,
+        where: str = "auto",
+        page_limit: int | None = None,
+        exclude_references: bool = False,
+    ) -> dict:
+        """Build, then (with page_limit) report where sections land and what goes past the limit."""
+        result = self._build(main_file, engine, where)
+        if page_limit and result.get("pdf"):
+            result["layout"] = self._layout(result.get("main_file") or main_file, Path(result["pdf"]), page_limit, exclude_references)
+        return result
+
+    def page_layout(self, main_file: str | None = None, page_limit: int | None = None, exclude_references: bool = False) -> dict:
+        """Layout of a document's latest PDF without compiling again."""
+        main = main_file or self.config.main_file
+        pdf = self.latest_pdf(main)
+        if pdf is None:
+            raise WorkspaceError(f"No PDF built yet for '{main}'. Run compile first.")
+        return {"document": main, "pdf": str(pdf), **self._layout(main, pdf, page_limit, exclude_references)}
+
+    def sections_of(self, main_file: str) -> list:
+        """Sections of a document: its root file and everything it includes."""
+        return document_sections(main_file, self._maybe_text, self.config.section_commands)
+
+    def _layout(self, main: str, pdf: Path, page_limit: int | None, exclude_references: bool) -> dict:
+        sections = [s.as_dict() for s in self.sections_of(main)] if self._maybe_text(main) else []
+        return layout_report(pdf, sections, page_limit, exclude_references)
+
+    def _build(self, main_file: str | None, engine: str | None, where: str) -> dict:
         self.ready()
         main = main_file or self.config.main_file
         self.resolve(main)

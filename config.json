@@ -74,5 +74,8 @@
     ],
     "timeout_seconds": 300,
     "poll_seconds": 2
+  },
+  "layout": {
+    "overflow_chars": 1200
   }
 }

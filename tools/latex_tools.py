@@ -23,13 +23,29 @@ def replace_section(title: str, content: str, project: str | None = None, path: 
 
 
 def compile(
-    project: str | None = None, main_file: str | None = None, engine: str | None = None, where: str = "auto"
+    project: str | None = None,
+    main_file: str | None = None,
+    engine: str | None = None,
+    where: str = "auto",
+    page_limit: int | None = None,
+    exclude_references: bool = False,
 ) -> dict:
-    """Compile and report errors with file and line, plus the PDF path.
+    """Compile a document and report errors with file and line, the PDF path and its pages.
+    main_file picks the document (default: the project's main file).
     where: local (latexmk/tectonic on this machine, includes unpushed edits),
-    overleaf (Overleaf builds what is pushed; overleaf-web projects), auto (local if TeX is installed).
-    engine (local only): pdflatex, xelatex or lualatex."""
-    return run(project, lambda ws: ws.compile(main_file, engine, where))
+    overleaf (Overleaf builds what is pushed), auto (local if TeX is installed).
+    page_limit: also report the page each section starts on and exactly what goes past the
+    limit (e.g. 8 for a conference paper, 1 for a one-page CV); exclude_references=True
+    stops counting at the References heading. engine (local only): pdflatex, xelatex, lualatex."""
+    return run(project, lambda ws: ws.compile(main_file, engine, where, page_limit, exclude_references))
+
+
+def page_layout(
+    project: str | None = None, main_file: str | None = None, page_limit: int | None = None, exclude_references: bool = False
+) -> dict:
+    """Where each section lands in a document's latest PDF, how full the last page is and,
+    with page_limit, the text that goes past the limit. Does not compile again."""
+    return run(project, lambda ws: ws.page_layout(main_file, page_limit, exclude_references))
 
 
 def list_documents(project: str | None = None) -> list[dict]:
@@ -50,6 +66,7 @@ TOOLS = [
     (read_section, "read"),
     (replace_section, "write"),
     (compile, "write"),
+    (page_layout, "read"),
     (list_documents, "read"),
     (export_pdf, "write"),
 ]

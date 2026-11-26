@@ -1,10 +1,12 @@
 """overleaf-web backend against the fake Overleaf: pull, push, conflicts, folders, compile, auth."""
 
 import json
+import shutil
 import subprocess
 
 import pytest
 from fake_overleaf import COOKIE, PROJECT_ID, FakeOverleaf
+from pdf_fixture import make_pdf
 
 from agent import registry
 from agent.errors import AuthError, WorkspaceError
@@ -182,3 +184,16 @@ def test_each_document_keeps_its_own_pdf(fake, tmp_path):
         ws.export_pdf(str(tmp_path), "notes.tex")
     with pytest.raises(WorkspaceError, match="absolute"):
         ws.export_pdf("relative/dir")
+
+
+@pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext not installed")
+def test_compile_with_page_limit_reports_overflow(fake, tmp_path):
+    fake.pdf_bytes = make_pdf(tmp_path / "x.pdf", [["Summary", "Backend engineer."], ["Skills", "Python, Django"]]).read_bytes()
+    ws = registry.workspace(None)
+    ws.backend.pull()
+    out = ws.compile(where="overleaf", page_limit=1)
+    lay = out["layout"]
+    assert out["pages"] == 2 and not lay["within_limit"]
+    assert lay["sections_past_limit"] == ["Skills"] and "Python, Django" in lay["overflow_text"]
+    again = ws.page_layout(page_limit=2)
+    assert again["within_limit"] and again["document"] == "main.tex"

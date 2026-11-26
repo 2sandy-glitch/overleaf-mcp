@@ -27,6 +27,7 @@ class FakeOverleaf:
         for path in self.files:
             self._register(path)
         self.signed_in = True
+        self.pdf_bytes = b"%PDF-1.5 fake"
         self.calls: list[str] = []
 
     def _new_id(self) -> str:
@@ -123,7 +124,7 @@ class FakeOverleaf:
                 },
             )
         if path.endswith("/output/output.pdf"):
-            return httpx.Response(200, content=b"%PDF-1.5 fake")
+            return httpx.Response(200, content=self.pdf_bytes)
         if path.endswith("/output/output.log"):
             return httpx.Response(200, text="LaTeX Warning: fake warning\n")
         return httpx.Response(404, text=f"fake has no {method} {path}")
