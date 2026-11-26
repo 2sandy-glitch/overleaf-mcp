@@ -32,9 +32,24 @@ def compile(
     return run(project, lambda ws: ws.compile(main_file, engine, where))
 
 
+def list_documents(project: str | None = None) -> list[dict]:
+    """List the project's root documents: every .tex with \\documentclass (e.g. a paper and its
+    supplement, a thesis, one CV per application), which one is the main file, and the path of
+    each one's latest built PDF."""
+    return run(project, lambda ws: ws.documents())
+
+
+def export_pdf(destination: str, project: str | None = None, main_file: str | None = None) -> dict:
+    """Copy a document's latest built PDF to `destination` on this computer: a folder (keeps the
+    name, e.g. paper.pdf) or a full .pdf path. Compile first; main_file picks the document."""
+    return run(project, lambda ws: ws.export_pdf(destination, main_file))
+
+
 TOOLS = [
     (outline, "read"),
     (read_section, "read"),
     (replace_section, "write"),
     (compile, "write"),
+    (list_documents, "read"),
+    (export_pdf, "write"),
 ]

@@ -157,3 +157,28 @@ def test_git_bridge_project_compiles_on_overleaf_with_cookie(fake, tmp_path, mon
     cfg.write_text(json.dumps({"default": "g", "projects": {"g": project}}))  # no cookie -> clear refusal
     with pytest.raises(WorkspaceError, match="session cookie"):
         registry.workspace(None).compile(where="overleaf")
+
+
+def test_each_document_keeps_its_own_pdf(fake, tmp_path):
+    fake.files["supplement.tex"] = b"\\documentclass{article}\n\\begin{document}S\\end{document}\n"
+    fake.files["notes.tex"] = b"% \\documentclass{article}\njust an input file\n"
+    fake._register("supplement.tex")
+    fake._register("notes.tex")
+    ws = registry.workspace(None)
+    ws.backend.pull()
+
+    docs = {d["path"]: d for d in ws.documents()}
+    assert set(docs) == {"main.tex", "supplement.tex"} and docs["main.tex"]["main"]
+
+    a = ws.compile(main_file="main.tex", where="overleaf")
+    b = ws.compile(main_file="supplement.tex", where="overleaf")
+    assert a["pdf"].endswith("/main.pdf") and b["pdf"].endswith("/supplement.pdf")
+    assert open(a["pdf"], "rb").read().startswith(b"%PDF")  # first PDF not overwritten
+
+    out = ws.export_pdf(str(tmp_path / "out") + "/", "supplement.tex")
+    assert out["pdf"] == str(tmp_path / "out" / "supplement.pdf")
+    assert ws.export_pdf(str(tmp_path / "final"))["pdf"] == str(tmp_path / "final.pdf")
+    with pytest.raises(WorkspaceError, match="Run compile first"):
+        ws.export_pdf(str(tmp_path), "notes.tex")
+    with pytest.raises(WorkspaceError, match="absolute"):
+        ws.export_pdf("relative/dir")

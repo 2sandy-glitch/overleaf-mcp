@@ -96,7 +96,9 @@ def compile_project(workdir: Path, main_file: str, build_dir: Path, engine: str 
     return {
         "ok": ok,
         "compiler": tool,
+        "main_file": main_file,
         "pdf": str(pdf) if pdf.exists() else None,
+        "log": str(log_path) if log_path.exists() else None,
         "pages": page_count(log, pdf),
         "message": "Compiled cleanly." if ok else "Compile failed.",
         **parsed,

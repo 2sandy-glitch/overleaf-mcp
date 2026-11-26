@@ -19,6 +19,13 @@ from latex.includes import document_sections, include_tree
 from src import data_dir, get_config
 from src.projects import ProjectConfig
 
+_DOCCLASS = re.compile(r"^\s*\\documentclass", re.MULTILINE)
+_COMMENT = re.compile(r"(?<!\\)%.*")
+
+
+def _strip_comments(text: str) -> str:
+    return _COMMENT.sub("", text)
+
 
 class Workspace:
     def __init__(self, pc: ProjectConfig):
@@ -227,8 +234,53 @@ class Workspace:
                     "Compiling on Overleaf needs an overleaf-web project, or an overleaf-git project with a "
                     "session cookie (run ./entry.sh login)."
                 )
-            return self.backend.remote_compile(main, data_dir() / "builds" / self.config.key / "overleaf")
+            return self.backend.remote_compile(main, self.build_dir("overleaf"))
         if where != "local":
             raise WorkspaceError("where must be auto, local or overleaf.")
         engine = engine or get_config("compile")["default_engine"]
-        return compile_project(self.root, main, data_dir() / "builds" / self.config.key, engine)
+        return compile_project(self.root, main, self.build_dir("local"), engine)
+
+    # ---- documents & outputs ----------------------------------------------
+
+    def build_dir(self, where: str) -> Path:
+        return data_dir() / "builds" / self.config.key / where
+
+    def documents(self) -> list[dict]:
+        """Root documents: .tex files with \\documentclass (a paper, its supplement, one CV per job...)."""
+        self.ready()
+        out = []
+        for f in self.list_files("*.tex"):
+            text = self._maybe_text(f["path"]) or ""
+            if _DOCCLASS.search(_strip_comments(text)):
+                pdf = self.latest_pdf(f["path"])
+                out.append(
+                    {
+                        "path": f["path"],
+                        "main": f["path"] == self.config.main_file,
+                        "last_pdf": str(pdf) if pdf else None,
+                    }
+                )
+        return out
+
+    def latest_pdf(self, main_file: str | None = None) -> Path | None:
+        """The newest PDF built for a document, from an Overleaf or a local compile."""
+        stem = Path(main_file or self.config.main_file).stem
+        found = [p for p in (self.build_dir("overleaf") / f"{stem}.pdf", self.build_dir("local") / f"{stem}.pdf") if p.exists()]
+        return max(found, key=lambda p: p.stat().st_mtime) if found else None
+
+    def export_pdf(self, destination: str, main_file: str | None = None) -> dict:
+        """Copy a document's latest PDF to a folder or file path on this computer."""
+        main = main_file or self.config.main_file
+        pdf = self.latest_pdf(main)
+        if pdf is None:
+            raise WorkspaceError(f"No PDF built yet for '{main}'. Run compile first.")
+        dest = Path(destination).expanduser()
+        if not dest.is_absolute():
+            raise WorkspaceError("Give an absolute destination path, e.g. ~/Downloads or /home/me/papers/final.pdf.")
+        if dest.is_dir() or destination.endswith("/"):
+            dest = dest / pdf.name
+        elif dest.suffix.lower() != ".pdf":
+            dest = dest.with_suffix(".pdf")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(pdf, dest)
+        return {"document": main, "pdf": str(dest), "bytes": dest.stat().st_size, "built": pdf.stat().st_mtime}

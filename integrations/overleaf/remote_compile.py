@@ -10,7 +10,7 @@ from pathlib import Path
 from agent.errors import BackendError
 from latex.compile import page_count, parse_log
 
-OUTPUTS = ("output.pdf", "output.log")
+OUTPUTS = {"output.pdf": ".pdf", "output.log": ".log"}
 
 
 def compile_on_overleaf(client, project_id: str, main_file: str, out_dir: Path) -> dict:
@@ -29,24 +29,27 @@ def compile_on_overleaf(client, project_id: str, main_file: str, out_dir: Path) 
     status = result.get("status", "unknown")
     outputs = {f.get("path"): f for f in result.get("outputFiles") or []}
 
+    # Saved as <document>.pdf / .log, so several documents in one project keep their own output.
+    stem = Path(root_path).stem
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name in OUTPUTS:  # never report a stale PDF from an earlier build
-        (out_dir / name).unlink(missing_ok=True)
+    for suffix in OUTPUTS.values():  # never report a stale PDF from an earlier build
+        (out_dir / f"{stem}{suffix}").unlink(missing_ok=True)
     saved = {}
-    for name in OUTPUTS:
+    for name, suffix in OUTPUTS.items():
         if name in outputs and outputs[name].get("url"):
-            (out_dir / name).write_bytes(client.fetch_output(outputs[name]["url"], result.get("clsiServerId")))
-            saved[name] = out_dir / name
+            target = out_dir / f"{stem}{suffix}"
+            target.write_bytes(client.fetch_output(outputs[name]["url"], result.get("clsiServerId")))
+            saved[suffix] = target
 
-    log = saved["output.log"].read_text(errors="replace") if "output.log" in saved else ""
+    log = saved[".log"].read_text(errors="replace") if ".log" in saved else ""
     return {
         "ok": status == "success",
         "compiler": "overleaf",
         "status": status,
         "main_file": root_path,
-        "pdf": str(saved["output.pdf"]) if "output.pdf" in saved else None,
-        "pages": page_count(log, saved.get("output.pdf")),
-        "log": str(saved["output.log"]) if "output.log" in saved else None,
+        "pdf": str(saved[".pdf"]) if ".pdf" in saved else None,
+        "pages": page_count(log, saved.get(".pdf")),
+        "log": str(saved[".log"]) if ".log" in saved else None,
         "message": "Compiled on Overleaf." if status == "success" else f"Overleaf compile status: {status}.",
         **parse_log(log),
     }
