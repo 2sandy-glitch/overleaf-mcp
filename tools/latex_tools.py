@@ -74,12 +74,20 @@ def check_references(project: str | None = None, main_file: str | None = None) -
     return run(project, lambda ws: ws.check_references(main_file))
 
 
+def word_count(project: str | None = None, main_file: str | None = None) -> dict:
+    """Count words in a document and the files it includes, ignoring LaTeX commands, math,
+    citations, labels and comments: the total, the abstract on its own, and each section
+    (a section's count includes its subsections). For abstract and section word limits."""
+    return run(project, lambda ws: ws.word_count(main_file))
+
+
 TOOLS = [
     (outline, "read"),
     (read_section, "read"),
     (replace_section, "write"),
     (compile, "write"),
     (page_layout, "read"),
+    (word_count, "read"),
     (check_citations, "read"),
     (check_references, "read"),
     (list_documents, "read"),

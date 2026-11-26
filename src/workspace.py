@@ -15,6 +15,7 @@ from agent.errors import WorkspaceError
 from integrations import Backend, build_backend
 from latex import checks
 from latex import sections as sec
+from latex import wordcount
 from latex.compile import available_compiler, compile_project
 from latex.includes import document_sections, include_tree
 from latex.pdf_layout import layout_report
@@ -292,6 +293,23 @@ class Workspace:
     def check_references(self, main_file: str | None = None) -> dict:
         main, files = self._document_texts(main_file)
         return {"document": main, **checks.check_references(files)}
+
+    def word_count(self, main_file: str | None = None) -> dict:
+        """Words in a document: total, abstract, and per section (including its subsections)."""
+        main, files = self._document_texts(main_file)
+        bodies = {f: (wordcount.body_of(t) if f == main else t) for f, t in files.items()}
+        abstract = next((n for t in bodies.values() if (n := wordcount.abstract_words(t)) is not None), None)
+        sections = []
+        for s in self.sections_of(main):
+            lines = files[s.path].splitlines()[s.start_line : s.end_line]  # body after the heading line
+            sections.append({"title": s.title, "path": s.path, "level": s.level, "words": wordcount.count_words("\n".join(lines))})
+        return {
+            "document": main,
+            "total": sum(wordcount.count_words(t) for t in bodies.values()),
+            "abstract": abstract,
+            "sections": sections,
+            "note": "Section counts include their subsections; commands, math, citations and labels are not counted.",
+        }
 
     # ---- documents & outputs ----------------------------------------------
 
