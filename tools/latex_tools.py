@@ -61,12 +61,27 @@ def export_pdf(destination: str, project: str | None = None, main_file: str | No
     return run(project, lambda ws: ws.export_pdf(destination, main_file))
 
 
+def check_citations(project: str | None = None, main_file: str | None = None) -> dict:
+    """Check every \\cite in a document (and the files it includes) against its .bib files or
+    \\bibitem list, without compiling: undefined keys with path:line, duplicate keys, unused
+    entries, entries missing fields their type needs, and .bib files that are named but missing."""
+    return run(project, lambda ws: ws.check_citations(main_file))
+
+
+def check_references(project: str | None = None, main_file: str | None = None) -> dict:
+    """Check every \\ref / \\eqref / \\cref / \\autoref... against the \\label-s, without compiling:
+    undefined references with path:line, labels defined twice, and labels never referenced."""
+    return run(project, lambda ws: ws.check_references(main_file))
+
+
 TOOLS = [
     (outline, "read"),
     (read_section, "read"),
     (replace_section, "write"),
     (compile, "write"),
     (page_layout, "read"),
+    (check_citations, "read"),
+    (check_references, "read"),
     (list_documents, "read"),
     (export_pdf, "write"),
 ]

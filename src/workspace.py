@@ -13,6 +13,7 @@ from pathlib import Path
 
 from agent.errors import WorkspaceError
 from integrations import Backend, build_backend
+from latex import checks
 from latex import sections as sec
 from latex.compile import available_compiler, compile_project
 from latex.includes import document_sections, include_tree
@@ -269,6 +270,28 @@ class Workspace:
             raise WorkspaceError("where must be auto, local or overleaf.")
         engine = engine or get_config("compile")["default_engine"]
         return compile_project(self.root, main, self.build_dir("local"), engine)
+
+    # ---- source checks ----------------------------------------------------
+
+    def _document_texts(self, main_file: str | None) -> tuple[str, dict[str, str]]:
+        main = main_file or self.config.main_file
+        files = self.document_files(main)
+        return main, {f: self.read(f) for f in files}
+
+    def check_citations(self, main_file: str | None = None) -> dict:
+        main, files = self._document_texts(main_file)
+        main_dir = str(Path(main).parent)
+        bibs = {}
+        for b in checks.bib_files(files, "" if main_dir == "." else main_dir):
+            try:
+                bibs[b] = self.read(b)
+            except WorkspaceError:
+                bibs[b] = None
+        return {"document": main, **checks.check_citations(files, bibs)}
+
+    def check_references(self, main_file: str | None = None) -> dict:
+        main, files = self._document_texts(main_file)
+        return {"document": main, **checks.check_references(files)}
 
     # ---- documents & outputs ----------------------------------------------
 
