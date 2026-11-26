@@ -23,34 +23,14 @@ Copy your Overleaf session from the browser on YOUR computer (Edge or Chrome):
 
 import argparse
 import getpass
-import json
 import os
-import re
 import sys
 
 from agent.errors import AuthError, OverleafMCPError
 from integrations.overleaf.browser_login import capture_session, find_browser
 from integrations.overleaf.web_client import OverleafWebClient
 from src import get_config, projects_file
-
-
-def load(path) -> dict:
-    if path.exists():
-        return json.loads(path.read_text())
-    return {"default": "", "projects": {}}
-
-
-def save(path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump(data, fh, indent=2)
-        fh.write("\n")
-    os.chmod(path, 0o600)
-
-
-def slug(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
+from src.projects import load_raw, save_raw, slug
 
 
 def signed_in(web_url: str, cookie: str) -> bool:
@@ -109,7 +89,7 @@ def main() -> int:
     print(f"✓ signed in (user {who['user_id']}), {len(projects)} active project(s)")
 
     path = projects_file()
-    data = load(path)
+    data = load_raw()
     data["overleaf_cookie"] = cookie
     data.setdefault("projects", {})
     known = {p.get("project_id") for p in data["projects"].values()}
@@ -127,7 +107,7 @@ def main() -> int:
             data["default"] = key
         print(f"✓ added '{key}'" + (" (default)" if data["default"] == key else ""))
 
-    save(path, data)
+    save_raw(data)
     print(f"✓ saved to {path} (mode 600)")
     return 0
 

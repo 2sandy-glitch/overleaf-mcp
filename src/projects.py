@@ -5,6 +5,7 @@ Tokens live only in that file / env and are never returned by any tool.
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -134,3 +135,58 @@ def shared_cookie() -> str:
         return json.loads(path.read_text()).get("overleaf_cookie", "")
     except json.JSONDecodeError as exc:
         raise ConfigError(f"{path} is not valid JSON: {exc}") from exc
+
+
+# ---- writing projects.json ------------------------------------------------
+
+
+def load_raw() -> dict:
+    """projects.json as stored (with secrets), or an empty skeleton."""
+    path = projects_file()
+    if not path.exists():
+        return {"default": "", "projects": {}}
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        raise ConfigError(f"{path} is not valid JSON: {exc}") from exc
+    data.setdefault("projects", {})
+    return data
+
+
+def save_raw(data: dict) -> None:
+    """Write projects.json readable by the owner only (mode 600)."""
+    path = projects_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    os.chmod(path, 0o600)
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
+
+
+def add_project(key: str, entry: dict, make_default: bool = False) -> dict:
+    """Add one project; refuses to replace an existing key. Returns its public view."""
+    data = load_raw()
+    if key in data["projects"]:
+        raise ConfigError(f"A project named '{key}' is already configured. Pick another key.")
+    _parse(key, entry, data.get("overleaf_cookie", ""))  # validate before saving
+    data["projects"][key] = entry
+    if make_default or not data.get("default"):
+        data["default"] = key
+    save_raw(data)
+    pc = _parse(key, entry)
+    return {**pc.public(), "default": data["default"] == key}
+
+
+def set_default(key: str) -> dict:
+    data = load_raw()
+    if key not in data["projects"]:
+        known = ", ".join(sorted(data["projects"])) or "none"
+        raise ConfigError(f"Unknown project '{key}'. Configured projects: {known}.")
+    data["default"] = key
+    save_raw(data)
+    return {"default": key}

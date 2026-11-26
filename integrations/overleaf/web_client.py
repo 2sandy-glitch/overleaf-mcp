@@ -49,6 +49,13 @@ def parse_meta(page: str) -> dict[str, str]:
     return meta
 
 
+def _project_id(data: dict, what: str) -> str:
+    pid = data.get("project_id") or data.get("_id") or data.get("id")
+    if not isinstance(pid, str) or not pid:
+        raise BackendError(f"Overleaf answered {what} without a project id.")
+    return pid
+
+
 class OverleafWebClient:
     def __init__(self, base_url: str, cookie: str, transport: httpx.BaseTransport | None = None):
         if not cookie:
@@ -127,6 +134,16 @@ class OverleafWebClient:
                 }
             )
         return out
+
+    def create_project(self, name: str) -> str:
+        """A new blank project; returns its id."""
+        data = self._request("POST", "/project/new", f"creating project {name}", json={"projectName": name, "template": "none"}).json()
+        return _project_id(data, "creating the project")
+
+    def clone_project(self, source_id: str, name: str) -> str:
+        """A copy of an existing project (files and settings); returns the new id."""
+        data = self._request("POST", f"/Project/{source_id}/clone", f"copying project to {name}", json={"projectName": name}).json()
+        return _project_id(data, "copying the project")
 
     # ---- project content ------------------------------------------------
 

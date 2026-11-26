@@ -28,6 +28,7 @@ class FakeOverleaf:
             self._register(path)
         self.signed_in = True
         self.pdf_bytes = b"%PDF-1.5 fake"
+        self.created: list[dict] = []
         self.calls: list[str] = []
 
     def _new_id(self) -> str:
@@ -79,7 +80,14 @@ class FakeOverleaf:
         if path == "/project" and method == "GET":
             return httpx.Response(200, text=f'<meta name="ol-csrfToken" content="{CSRF}"><meta name="ol-user_id" content="u1">')
         if path == "/api/project":
-            return httpx.Response(200, json={"projects": [{"id": PROJECT_ID, "name": "My Resume", "accessLevel": "owner"}]})
+            listed = [{"id": PROJECT_ID, "name": "My Resume", "accessLevel": "owner"}]
+            listed += [{"id": c["id"], "name": c["name"], "accessLevel": "owner"} for c in self.created]
+            return httpx.Response(200, json={"projects": listed})
+        if path == "/project/new" or re.fullmatch(r"/Project/\w+/clone", path):
+            body = json.loads(req.content)
+            new = {"id": f"{len(self.created) + 1:024d}", "name": body["projectName"], "from": path.split("/")[2] if "clone" in path else None}
+            self.created.append(new)
+            return httpx.Response(200, json={"project_id": new["id"], "name": new["name"]})
         if path == f"/Project/{PROJECT_ID}/download/zip":
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w") as zf:
