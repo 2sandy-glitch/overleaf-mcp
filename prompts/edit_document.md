@@ -9,4 +9,4 @@ Using the overleaf MCP tools, change the Overleaf project "{project}" (empty mea
 {instruction}
 </instruction>
 
-Steps: `pull` first; use `outline`, `search` and `read_file` to find the right place; edit with `replace_section` or `edit_file` (keep existing macros and preamble unless asked); `compile` if a local compiler is available and fix errors; show the `diff` and a short summary. Push only after I confirm.
+Steps: `pull` first; `list_documents` if the project holds more than one document; use `outline`, `search` and `read_file` to find the right place; edit with `replace_section` or `edit_file` (keep existing macros and preamble unless asked); run `check_references` / `check_citations` if references or citations changed; show the `diff` and a short summary. Push only after I confirm, then `compile` (on Overleaf if no local TeX) and fix any errors.
