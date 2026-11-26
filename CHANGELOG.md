@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 (2026-11-26)
+
+General-purpose LaTeX features for papers, theses, reports and CVs alike.
+
+- **Several documents per project.** Each document keeps its own PDF and log (`paper.pdf`, `supplement.pdf`). New `list_documents` and `export_pdf` tools.
+- **Page-limit report.** `compile(page_limit=N)` and the new `page_layout` tool report the page each section starts on, where references begin, and the exact text and sections past the limit. `exclude_references=True` counts "N pages + references". Needs `pdftotext` (poppler-utils).
+- **Citation check** (`check_citations`): undefined keys with file:line, duplicate keys, unused entries, entries missing required fields, and missing `.bib` files. Works with `\bibliography`, `\addbibresource` and `\bibitem`, and every common `\cite` variant.
+- **Cross-reference check** (`check_references`): undefined `\ref`/`\eqref`/`\cref`/`\autoref`, duplicate `\label`s, and unused labels.
+- **Word count** (`word_count`): LaTeX-aware total, abstract, and per section.
+- **Project tools**: `create_project` (blank, or a copy of a template or earlier project), `add_project` (an existing project, by name or ID), `set_default_project`.
+- **Prompts**: `prepare_submission`, `fit_page_limit` and `respond_to_reviewers`, alongside `edit_document` and `tailor_resume`, which now use the new tools.
+- **Project reading falls back to HTTP polling** when Overleaf refuses the websocket (seen as HTTP 502).
+- MIT license, GitHub Actions running the checks and tests, and the README rewritten for any LaTeX project.
+- Tests: 23 → 50.
+
 ## 0.2.0 (2026-11-12)
 
 - **Browser login.** `./entry.sh login` opens Chrome, Chromium, Edge or Brave with a separate profile on the Overleaf sign-in page. You sign in as usual (password, Google, SSO, captcha, 2FA) and the window closes by itself once the session works. The password never passes through overleaf-mcp. The profile is kept, so signing in again is usually one click. `--paste` keeps the old copy-the-cookie flow.

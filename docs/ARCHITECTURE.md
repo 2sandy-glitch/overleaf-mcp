@@ -1,4 +1,4 @@
-# Architecture (v0.2.0)
+# Architecture (v0.3.0)
 
 The folder layout follows the ACI agentic-system: flat top-level folders by role, `app.py` + `entry.sh` at the root, `config.json` for settings, one folder per integration.
 
@@ -30,20 +30,23 @@ overleaf-MCP/
 ├── latex/
 │   ├── sections.py           section parsing / replacement (heading commands and levels configurable)
 │   ├── includes.py           \input/\include/\subfile/\import tree, sections across files
-│   └── compile.py            local latexmk/tectonic compile, log parsing, page count
+│   ├── compile.py            local latexmk/tectonic compile, log parsing, page count
+│   ├── pdf_layout.py         pages per section, references start, overflow past a page limit (pdftotext)
+│   ├── checks.py             citation and cross-reference checks from the source
+│   └── wordcount.py          LaTeX-aware word counts
 ├── tools/                  MCP tools, one file per area
 │   ├── registry.py           registers every module's TOOLS with its annotation
-│   ├── project_tools.py      list_projects, list_overleaf_projects, pull, status, diff, push, discard_changes
+│   ├── project_tools.py      list/create/add projects, default project, pull, status, diff, push, discard_changes
 │   ├── file_tools.py         list/read/search/write/edit/delete/move/import files
-│   └── latex_tools.py        outline, read_section, replace_section, compile
+│   └── latex_tools.py        outline, sections, compile, page_layout, documents, export_pdf, checks, word_count
 ├── prompts/                use-case playbooks exposed as MCP prompts
 │   ├── loader.py             turns *.md into prompts
-│   ├── tailor_resume.md
-│   └── edit_document.md
+│   ├── edit_document.md, prepare_submission.md, fit_page_limit.md
+│   └── respond_to_reviewers.md, tailor_resume.md
 ├── scripts/
 │   ├── checks/               check.sh: syntax | imports | secrets | all
 │   ├── tools/login.py        ./entry.sh login [--paste]: browser sign-in, add a project
-│   └── testsuite/            s_flow.py (git), s_web_session.py + fake_overleaf.py, s_multifile.py, s_browser_login.py
+│   └── testsuite/            s_*.py suites, fake_overleaf.py (in-process Overleaf), pdf_fixture.py (test PDFs)
 └── docs/
 ```
 
@@ -97,6 +100,14 @@ On push, the backend takes a fresh snapshot, rebases, then works out `git diff -
 Section tools start from the main file and walk its include tree in document order (`latex/includes.py`). `\input`, `\include` and `\import` resolve from the main file's folder, where TeX runs. `\subfile` and `\subimport` resolve from the file that contains them. Commented-out includes, missing files, cycles and very deep nesting are skipped.
 
 Each section belongs to one file. A section ends at the next heading of the same or higher level, and also just before an include line whose file opens a section of that level. That way, replacing "Summary" in `main.tex` keeps the `\input` that brings in "Experience". An include that only adds body text stays inside its section.
+
+## Documents, outputs and checks (v0.3.0)
+
+A project can hold several root documents: every `.tex` with an uncommented `\documentclass`. Builds are stored per document as `builds/<project>/<overleaf|local>/<document>.pdf` and `.log`, and `export_pdf` copies the newest one.
+
+The page layout comes from the PDF's text (`pdftotext -layout`). Section titles are matched in order after LaTeX markup is removed, and a title that isn't found is reported as missing, never guessed. The references start at the first `References` / `Bibliography` heading. When references are excluded, a page that starts with that heading isn't counted.
+
+Citation, reference and word-count checks read the source of the document and every file it includes. They need no compile, and they report `path:line` locations.
 
 ## Roadmap ideas
 

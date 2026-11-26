@@ -116,8 +116,10 @@ def test_mcp_stdio_roundtrip(remote):
                 await s.initialize()
                 tools = {t.name for t in (await s.list_tools()).tools}
                 assert {"pull", "outline", "replace_section", "push", "diff"} <= tools
+                assert {"page_layout", "check_citations", "check_references", "word_count", "list_documents"} <= tools
+                assert {"export_pdf", "create_project", "add_project", "set_default_project"} <= tools
                 prompts = {p.name for p in (await s.list_prompts()).prompts}
-                assert "tailor_resume" in prompts
+                assert {"tailor_resume", "prepare_submission", "fit_page_limit", "respond_to_reviewers"} <= prompts
                 await s.call_tool("pull", {})
                 out = await s.call_tool("outline", {})
                 assert "Experience" in str(out.content)

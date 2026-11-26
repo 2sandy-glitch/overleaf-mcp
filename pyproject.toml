@@ -1,8 +1,9 @@
 [project]
 name = "overleaf-mcp"
-version = "0.2.0"
-description = "Generic MCP server for editing Overleaf LaTeX projects from Claude Code"
+version = "0.3.0"
+description = "MCP server for working on Overleaf LaTeX projects (papers, theses, reports, CVs) from Claude Code"
 readme = "README.md"
+license = "MIT"
 authors = [
     { name = "Santhosh", email = "santhosh@ectrons.com" }
 ]
